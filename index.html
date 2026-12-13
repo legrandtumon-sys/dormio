@@ -82,7 +82,7 @@ function save(){try{localStorage.setItem('dormio-cmp',JSON.stringify(db.cmp))}ca
 const readSet=()=>{try{return new Set(JSON.parse(localStorage.getItem('dormio-read-'+db.me)||'[]'))}catch(e){return new Set()}};
 function rate(l){const rv=db.reviews.filter(y=>y.lid==l.id);l.rating=rv.length?Math.round(rv.reduce((a,y)=>a+y.stars,0)/rv.length*10)/10:0}
 async function load(){const[p,l,r,m]=await Promise.all([sb.from('profiles').select('*'),sb.from('listings').select('*').order('id'),sb.from('reviews').select('*').order('id'),db.me?sb.from('messages').select('*').order('id'):Promise.resolve({data:[]})]);
-if(p.error||l.error||r.error){toast('Could not load data. Check your internet connection.');return false}
+if(p.error||l.error||r.error){const er=p.error||l.error||r.error;console.error(er);toast('Could not load data: '+esc(er.message||'unknown error')+(er.code?' ('+esc(er.code)+')':''),20000);return false}
 db.users=p.data.map(x=>({email:x.id,name:x.name,role:x.role}));
 db.reviews=r.data.map(x=>({id:x.id,lid:x.listing_id,uid:x.user_id,name:x.name||'Guest',stars:x.stars,text:x.text||''}));
 db.listings=l.data.map(x=>({id:x.id,owner:x.owner_id,name:x.name,area:x.area||'',dist:x.dist||0,price:x.price,fac:x.fac||[],st:x.st,rooms:x.rooms||0,lat:x.lat,lng:x.lng,pinned:x.lat!=null,deposit:x.deposit||'',curfew:x.curfew||'',visit:x.visit||'',pets:!!x.pets,views:x.views||0,desc:x.descr||'',photos:x.photos||[],n:0,rating:0}));
@@ -96,7 +96,7 @@ await load();S.q.max=topP();
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(v&&v!==S.v&&['home','search','compare','listing','inbox','owner','admin'].includes(v))go(v,undefined,1)});
 const h0=location.hash.slice(1);if(['home','search','compare'].includes(h0))S.v=h0;render();rchat()}
 const me=()=>db.users.find(u=>u.email===db.me),L=id=>db.listings.find(l=>l.id===id),ph=(id,i=0)=>{const l=L(id),p=l&&l.photos&&l.photos[i];return p?`background:#243a2d url('${p}') center/cover no-repeat`:'background:#243a2d'};
-function toast(t){const e=$('#toast');e.innerHTML=`<div class="toast">${t}</div>`;setTimeout(()=>e.innerHTML='',2200)}
+function toast(t,ms){const e=$('#toast');e.innerHTML=`<div class="toast">${t}</div>`;setTimeout(()=>e.innerHTML='',ms||2200)}
 function go(v,id,nh){const u=me();if(v==='admin'&&(!u||u.role!='admin'))return toast('Admins only');if(v==='owner'&&(!u||u.role!=='owner')){if(u)return toast('Only owner accounts can list properties. Sign out and create an owner account.');S.modal=1;S.am='in';return render()}if(v==='inbox'&&!u){S.modal=1;return render()}
 S.v=v;if(id!==undefined){S.lid=id;const l=L(id);if(l&&v==='listing'){l.views++;sb.rpc('bump_views',{lid:id}).then(()=>{})}}if(!nh)try{location.hash=v}catch(e){}render();scrollTo(0,0);bg(v)}
 function nav(){const u=me();return`<nav><span class="logo" onclick="go('home')">dor<b>mio</b></span><a class="${S.v=='search'?'on':''}" onclick="go('search')">Search</a><a onclick="go('search')">Map</a><a class="${S.v=='compare'?'on':''}" onclick="go('compare')">Compare${db.cmp.length?' ('+db.cmp.length+')':''}</a><a onclick="go('owner')">For owners</a><span class="sp"></span>${u?`<a onclick="go('${u.role=='admin'?'admin':u.role=='owner'?'owner':'inbox'}')">${u.role=='admin'?'Admin':u.role=='owner'?'Dashboard':'Messages'}</a><span class="mut">${esc(u.name)}</span><button class="btn g s" onclick="out()">Sign out</button>`:`<a onclick="S.modal=1;S.am='in';render()">Sign in</a><button class="btn s" onclick="S.modal=1;S.am='up';S.role='owner';render()">List your property</button>`}</nav>`}
